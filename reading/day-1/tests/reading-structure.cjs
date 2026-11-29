@@ -96,13 +96,20 @@ const taskNames=['Flexible Working','Urban Trees','Large Language Model','Curiti
   await page.reload();await taskView();assert.match(await form.locator('.c-result-summary').innerText(),new RegExp('^'+task.items.length+' / '+task.items.length));
  }
  console.log('PASS all complete task keys and evidence',Object.keys(meta.tasks).length);
- // Repeated controls share logical answers, never DOM groups or checking state.
- await start(4);await page.locator('details.help').evaluateAll(es=>es.forEach(e=>e.open=true));
- const first=page.locator('[data-activity="4"] [data-question="q48"]'),second=page.locator('[data-activity="5"] [data-question="q48"]');
- const answer=sourceQuestions.q48.correct[0];await first.locator(`input[value="${answer}"]`).check();assert(await second.locator(`input[value="${answer}"]`).isChecked());
- await first.locator('[data-check]').click();assert(await first.locator('.feedback').isVisible());assert(await second.locator('.feedback').isHidden());
- await page.reload();await page.locator('details.help').evaluateAll(es=>es.forEach(e=>e.open=true));assert(await first.locator('.feedback').isVisible());assert(await second.locator('.feedback').isHidden());
- await second.locator(`input[value="${(answer+1)%sourceQuestions.q48.options.length}"]`).check();assert(await first.locator('.feedback').isHidden());assert(await second.locator('.feedback').isHidden());
+ // Consolidated vocabulary retains answers and checks saved by the former duplicate.
+ for(const [first,duplicate,id] of [[4,5,'q48'],[9,10,'q125']]){
+  const answer=sourceQuestions[id].correct[0];
+  await start(first,{answers:{[id]:[answer]},activityChecked:{['activity-'+duplicate+'-'+id]:true}});
+  const question=page.locator(`[data-activity="${first}"] [data-question="${id}"]`);
+  await question.locator('xpath=ancestor::details').evaluate(e=>e.open=true);
+  assert.equal(await page.locator(`[data-question="${id}"]`).count(),1);
+  assert(await question.locator(`input[value="${answer}"]`).isChecked());
+  assert(await question.locator('.feedback').isVisible());
+  await question.locator(`input[value="${(answer+1)%sourceQuestions[id].options.length}"]`).check();
+  await page.reload();
+  await question.locator('xpath=ancestor::details').evaluate(e=>e.open=true);
+  assert(await question.locator('.feedback').isHidden());
+ }
  await start(27);await page.locator('[name="ev-reasoning-summary-0"][value="B"]').check();assert(await page.locator('[name="ev-summary-0"][value="B"]').isChecked());
  await page.locator('[name="ev-summary-0"][value="A"]').check();assert(await page.locator('[name="ev-reasoning-summary-0"][value="A"]').isChecked());
  await page.evaluate(()=>window.untouchedActivity=document.querySelector('[data-c-screen="ev-task-a"]'));

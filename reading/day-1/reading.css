@@ -1,0 +1,177 @@
+/* Reading uses the Writing Task 2 palette, serif hierarchy and quiet rules. */
+.reading-workshop .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1fr minmax(12rem, 22rem) 1fr;
+  gap: .45rem 1rem;
+  padding: .45rem clamp(.75rem, 3vw, 3rem);
+  background: var(--paper);
+}
+.reading-workshop .topbar > a {
+  font-size: .9rem;
+  white-space: nowrap;
+}
+.reading-workshop .reading-task-navigation label { font-weight: 650; }
+.reading-workshop .reading-task-navigation select {
+  width: 100%;
+  min-height: 40px;
+  padding: .3rem .55rem;
+  border-radius: 999px;
+}
+.topic-timer {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.timer-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--accent-dark);
+  min-width: 3.4rem;
+  text-align: center;
+}
+.reading-workshop .topic-timer button {
+  min-height: 40px;
+  padding: .25rem .55rem;
+  border-color: var(--line);
+  border-radius: 999px;
+  font-size: .8rem;
+}
+#timer-toggle { min-width: 4.4rem; }
+.reading-workshop .layout { padding: 1.25rem clamp(.65rem, 2.5vw, 2.5rem) 2rem; }
+.reading-workshop main { max-width: none; }
+.reading-workshop #main,
+.reading-workshop #workspace { scroll-margin-top: 3.75rem; }
+.topic-heading {
+  border-left: 3px solid var(--dusty-blue);
+  padding-left: .85rem;
+  margin-bottom: 1.35rem;
+}
+.topic-heading .eyebrow { margin: 0 0 .2rem; }
+.topic-heading h1 {
+  font-size: clamp(1.95rem, 3.4vw, 3.35rem);
+  max-width: none;
+  margin-bottom: .25rem;
+}
+.topic-time, .workspace-jump { font-size: .86rem; }
+.topic-time { margin: 0 0 .25rem; color: var(--muted); }
+
+.reading-workshop .topic-activity { min-width: 0; }
+.reading-workshop #app > .topic-activity { max-width: 76ch; }
+.reading-workshop .topic-activity + .topic-activity {
+  margin-top: 1.1rem;
+  padding-top: .85rem;
+}
+.activity-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem 1rem;
+  margin-bottom: .65rem;
+}
+.activity-heading h2 { font-size: clamp(1.05rem, 2vw, 1.28rem); margin: 0; }
+.activity-heading span {
+  color: var(--muted);
+  font-size: .77rem;
+  white-space: nowrap;
+}
+.reading-workshop .topic-activity p { margin-bottom: .65rem; }
+.reading-workshop .topic-activity .principle {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+  padding: .2rem 0;
+  border: 0;
+  margin: .4rem 0;
+  max-width: none;
+}
+.reading-workshop .topic-activity .path { margin: .55rem 0; }
+.reading-workshop .path li {
+  padding: .4rem .65rem;
+  border-left: 2px solid var(--accent);
+  background: transparent;
+}
+.reading-workshop .path small { margin-top: .15rem; }
+.reading-workshop .topic-activity textarea {
+  min-height: 3.6rem;
+  height: 3.6rem;
+  padding: .45rem .6rem;
+}
+.reading-workshop .topic-activity fieldset { margin: .65rem 0; }
+.reading-workshop .topic-activity legend { margin-bottom: .35rem; }
+.reading-workshop .options { gap: .3rem; }
+.reading-workshop .topic-activity .option {
+  padding: .45rem .6rem;
+  min-height: 42px;
+  border-radius: var(--radius);
+}
+.reading-workshop .tool-actions { margin: .5rem 0; gap: .4rem; }
+.reading-workshop .tool-actions button { padding: .4rem .6rem; font-size: .9rem; }
+.reading-workshop .help { margin-block: .5rem; padding: 0; border: 0; }
+.reading-workshop .help summary { min-height: 40px; padding: .4rem .15rem; }
+.reading-workshop .help > div { padding-block: .35rem; }
+.reading-workshop .continuation .c-item { padding-block: .65rem; }
+.reading-workshop .c-item:has(> input[type="text"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .5rem;
+}
+.reading-workshop .c-item:has(> input[type="text"]) > label,
+.reading-workshop .c-item:has(> input[type="text"]) > .caption { grid-column: 1 / -1; margin: 0; }
+.reading-workshop .c-item > input[type="text"] {
+  grid-row: 2;
+  padding: .4rem .55rem;
+  min-height: 42px;
+}
+.reading-workshop .c-item > .c-unsure {
+  grid-column: 2;
+  grid-row: 2;
+  padding: .3rem .55rem;
+  min-height: 42px;
+  margin: 0;
+}
+.reading-workshop .continuation .c-item legend { padding-top: .3rem; }
+.reading-workshop .continuation .c-task > .caption { margin-top: .65rem; }
+.reading-workshop .luxury .l-nuance-claim { min-height: 0; }
+.reading-workshop .sentence { padding: .55rem .75rem; font-size: 1.05rem; line-height: 1.6; }
+.reading-workshop .step-nav { margin-top: 1rem; padding-top: .75rem; }
+
+.reading-workshop .reading-workspace {
+  height: calc(100svh - 4.25rem);
+  min-height: 350px;
+  margin-block: 1.25rem;
+}
+.reading-workshop .workspace-controls { gap: .25rem; padding-block: 0 .35rem; }
+.reading-workshop .workspace-font-controls { gap: .2rem; }
+.reading-workshop .workspace-controls button { min-height: 40px; padding: .3rem .4rem; }
+.reading-workshop .workspace-font-controls button { min-width: 40px; }
+.reading-workshop .workspace-controls .c-mobile-tabs { padding: 0; gap: .25rem; }
+.reading-workshop .c-workbench { gap: .65rem; }
+.reading-workshop .c-workbench > .c-pane {
+  padding: clamp(.7rem, 1.25vw, 1.3rem);
+  border-radius: var(--radius);
+}
+.reading-workshop .c-passage-pane .passage { max-width: 74ch; }
+.reading-workshop .c-paragraph { margin-bottom: 1.25rem; }
+.reading-workshop .c-paragraph h3 { margin-bottom: .4rem; }
+.passage-title { font: 500 clamp(1.2rem, 2vw, 1.5rem)/1.2 Georgia, serif; }
+
+@media (max-width: 740px) {
+  .reading-workshop .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .reading-workshop .reading-task-navigation { grid-column: 1 / -1; grid-row: 2; }
+  .topic-timer { grid-column: 2; grid-row: 1; }
+  .reading-workshop .reading-task-navigation select { flex: 1; width: 0; }
+  .reading-workshop #main, .reading-workshop #workspace { scroll-margin-top: 6.5rem; }
+  .reading-workshop .reading-workspace { height: calc(100svh - 6.5rem); min-height: 260px; }
+  .reading-workshop .workspace-controls .c-mobile-tabs button { font-size: .73rem; }
+}
+@media print {
+  .reading-workshop #main, .reading-workshop #workspace { scroll-margin-top: 6.5rem; }
+  .reading-workshop .reading-workspace { height: auto; }
+  .reading-workshop .workspace-jump { display: none; }
+}

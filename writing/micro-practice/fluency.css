@@ -1,0 +1,10 @@
+nav,.controls,.stage-nav { display:flex; flex-wrap:wrap; gap:.6rem; margin:1.25rem 0; }
+nav a,.controls button,.stage-nav button,select { min-height:44px; padding:.6rem .8rem; border:1px solid var(--line); border-radius:.4rem; background:var(--surface); color:var(--accent-dark); }
+.stage-nav button[aria-current="step"] { background:var(--accent);color:white; }
+textarea { display:block; width:100%; box-sizing:border-box; min-height:140px; font:inherit; font-size:1.05rem; padding:.8rem; border:2px solid var(--accent); border-radius:.4rem; margin:.6rem 0; }
+.model { font-size:1.2rem; line-height:1.7; background:var(--accent-soft); padding:1rem; border-radius:.4rem; overflow-wrap:anywhere; }
+select { width:100%; font:inherit; margin:.5rem 0 1rem; }
+button { cursor:pointer; } :focus-visible { outline:3px solid #ab5d17;outline-offset:3px; }
+details { margin:1.2rem 0; } .feedback { min-height:2rem; } .controls button { flex:1; } .controls .primary { background:var(--accent);color:white; }
+label { display:block; } input[type="checkbox"] { width:20px;height:20px;vertical-align:middle; } .repair p { margin:.4rem 0; }
+@media(max-width:420px) { .shell { width:calc(100% - 1.4rem); } .card { padding:1rem; } nav a { flex:1; } }

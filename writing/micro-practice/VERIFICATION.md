@@ -41,3 +41,19 @@ arrays, bank/gap counts, accepted punctuation alternatives and word counting.
   21%, 13%, 6%, 6%. No additional or exclusive audiences are calculated.
 
 All changes are confined to `writing/micro-practice/`.
+
+## Writing Fluency · 29 November 2026
+
+- Existing nine-activity content and engine checks pass unchanged.
+- New content checks pass: 12 words, eight sentence families, exact completion
+  joins and edit-distance accuracy including incomplete five-word sequences.
+- Chromium browser checks pass: Enter check/Enter continue, focus retention,
+  continuing after errors, mixed retrieval hiding answers, independent writing
+  comparison, storage off by default, opt-in aggregate-only saves, reload and
+  clear, unavailable-storage fallback, all five sentence stages, no page errors.
+- Layout checked at 375px and 1280px; no horizontal overflow. Mobile screenshot
+  visually inspected. Physical mobile keyboard testing remains a manual check.
+- No student identifiers in the added public files. No remote writing storage.
+- Browser checks: install Playwright separately, serve the repository, then run
+  `node writing/micro-practice/fluency-browser-checks.cjs`. Optional variables:
+  `PLAYWRIGHT_MODULE` and `PRACTICE_BASE_URL`.

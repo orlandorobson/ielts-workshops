@@ -7,7 +7,7 @@
     <title>IELTS Writing Submissions Portal — IELTS Workshops</title>
     <link rel="stylesheet" href="../../../shared/css/base.css" />
     <link rel="stylesheet" href="../../../shared/css/workshop.css" />
-    <link rel="stylesheet" href="../../../shared/css/task-2-submission.css" />
+    <link rel="stylesheet" href="../../../shared/css/task-2-submission.css?v=elapsed-time-1" />
     <link rel="stylesheet" href="../../../shared/css/submissions-theme.css" />
   <link rel="icon" href="../../../shared/icons/writing.ico" sizes="16x16 32x32 48x48 64x64"><link rel="icon" type="image/svg+xml" href="../../../shared/icons/writing.svg"><link rel="apple-touch-icon" sizes="180x180" href="../../../shared/icons/writing-180.png"></head>
   <body class="task-2-submission">
@@ -51,7 +51,7 @@
             <ol class="instructions">
               <li><strong>Choose a question</strong> by clicking on it in the question menu.</li>
               <li>Write below or <strong>paste your answer</strong> from a document.</li>
-              <li><strong>Start a <span data-time-limit>40</span>-minute timer when you begin.</strong> You can still submit if you take longer.</li>
+              <li>The timer starts automatically when you begin entering your answer and runs until you submit.</li>
               <li>Write at least <strong><span data-min-words>250</span> words</strong>.</li>
             </ol>
           </section>
@@ -61,10 +61,13 @@
           </section>
           <section id="selected-question" class="submission-question" aria-label="Selected writing question" aria-live="polite" hidden></section>
           <section class="answer-section">
-            <h2><label for="student-response">Your answer</label></h2>
+            <div class="answer-heading">
+              <h2><label for="student-response">Your answer</label></h2>
+              <p class="elapsed-time">Time elapsed: <strong id="elapsed-time" role="timer" aria-live="off">00:00</strong></p>
+            </div>
             <textarea id="student-response" class="writing-area" name="student_response" rows="18" spellcheck="false" autocorrect="off" autocomplete="off" aria-describedby="word-count word-guidance" required></textarea>
             <p id="word-count">Word count: <strong id="count">0</strong> / <span data-min-words>250</span></p>
-            <p id="word-guidance"><em>You must write at least <span data-min-words>250</span> words.</em></p>
+            <p id="word-guidance"><em>Aim for at least <span data-min-words>250</span> words. You can still submit a shorter answer.</em></p>
           </section>
           <section class="student-details">
             <h2>Your details</h2>
@@ -75,24 +78,16 @@
             <input id="whatsapp-number" name="whatsapp_number" type="tel" autocomplete="tel" required />
           </section>
           <section>
-            <h2>How long did you take?</h2>
-            <p>Please tell us what actually happened:</p>
-            <fieldset class="choice-list">
-              <legend class="visually-hidden">Actual completion time</legend>
-              <label class="choice"><input type="radio" name="completion_time_status" id="within-time" value="Within 40 minutes" required /><span><strong>I finished within <span data-time-limit>40</span> minutes.</strong></span></label>
-              <div class="choice time-choice">
-                <input id="over-time" type="radio" name="completion_time_status" value="Longer than 40 minutes" required />
-                <span><label for="over-time"><strong>It took me longer than <span data-time-limit>40</span> minutes.</strong></label> <label for="actual-minutes"><strong>I finished in</strong></label> <input id="actual-minutes" name="actual_minutes" type="number" step="any" aria-label="Actual completion time in minutes" disabled /> <strong>minutes.</strong></span>
-              </div>
-            </fieldset>
-            <p class="timing-note">You can still submit your writing if you took longer than <span data-time-limit>40</span> minutes or wrote fewer than <span data-min-words>250</span> words. This will be considered as part of your feedback and can help identify practical ways to improve.</p>
-          </section>
-          <section>
             <h2>Before you submit</h2>
             <p>Check that your complete answer is in the writing box and that your contact details are correct.</p>
             <p>Once you submit your writing, <strong>you cannot change your answer</strong>.</p>
             <input type="hidden" name="task_type" />
             <input type="hidden" name="expected_minutes" />
+            <input type="hidden" name="completion_time_status" />
+            <input type="hidden" name="actual_minutes" />
+            <input type="hidden" name="elapsed_seconds" />
+            <input type="hidden" name="elapsed_time" />
+            <input type="hidden" name="time_measurement" />
             <input type="hidden" name="time_limit_exceeded" />
             <input type="hidden" name="overrun_minutes" />
             <input type="hidden" name="question_visual_data" />
@@ -116,6 +111,6 @@
       </section>
     </main>
     <footer class="site-footer"><p>IELTS Workshops · IELTS Writing Submissions Portal</p></footer>
-    <script type="module" src="../../../shared/js/task-2-submission.js"></script>
+    <script type="module" src="../../../shared/js/task-2-submission.js?v=elapsed-time-1"></script>
   </body>
 </html>

@@ -7,7 +7,7 @@ const form = document.querySelector('#submission-form');
 const fields = document.querySelector('#submission-fields');
 const selector = form.elements.question_id;
 const answer = form.elements.student_response;
-const minutes = form.elements.actual_minutes;
+const clock = document.querySelector('#elapsed-time');
 const panel = document.querySelector('#selected-question');
 const status = document.querySelector('#submission-status');
 const confirmation = document.querySelector('#submission-confirmation');
@@ -27,17 +27,24 @@ let taskType = 'task-2';
 let questionId = '';
 let submitting = false;
 let submitted = false;
+let timerStartedAt = null;
+let timerEndedAt = null;
+let timingOrigin = '';
+const isTimestamp = value => Number.isFinite(value) && value > 0;
 const config = () => configurations[taskType];
 const question = () => config().questions.find(q => q.id === selector.value);
 const draftKey = () => `${taskType}:${questionId || 'unselected'}`;
 const wordCount = text => text.trim() ? text.trim().split(/\s+/).length : 0;
-const draftFields = ['student_response', 'student_name', 'whatsapp_number', 'eligibility_status', 'independent_writing_confirmed', 'completion_time_status', 'actual_minutes'];
+const draftFields = ['student_response', 'student_name', 'whatsapp_number', 'eligibility_status', 'independent_writing_confirmed'];
 function persist() {
   if (submitting || submitted) return;
   const draft = {};
   draftFields.forEach(name => { draft[name] = form.elements[name].value; });
   draft.independent_writing_confirmed = form.elements.independent_writing_confirmed.checked;
   draft.time_confirmed = document.querySelector('#time-commitment').checked;
+  draft.timer_started_at = timerStartedAt;
+  draft.timer_ended_at = timerEndedAt;
+  draft.timing_origin = timingOrigin;
   saved.drafts[draftKey()] = draft;
   saved.selections[taskType] = questionId;
   saved.taskType = taskType;
@@ -53,6 +60,10 @@ function restoreDraft() {
     else control.value = typeof draft[name] === 'string' ? draft[name] : '';
   });
   document.querySelector('#time-commitment').checked = draft.time_confirmed === true;
+  timerStartedAt = isTimestamp(draft.timer_started_at) ? draft.timer_started_at : null;
+  timerEndedAt = timerStartedAt !== null && isTimestamp(draft.timer_ended_at) && draft.timer_ended_at >= timerStartedAt ? draft.timer_ended_at : null;
+  // A pre-timer draft cannot be timed retrospectively. Never substitute old self-reported values.
+  timingOrigin = timerStartedAt !== null ? (draft.timing_origin || 'answer_input') : (answer.value.trim() ? 'existing_draft' : '');
   updateCount(); updateTime();
   [answer, form.elements.student_name, form.elements.whatsapp_number].forEach(control => control.setCustomValidity(''));
 }
@@ -62,15 +73,33 @@ function updateCount() {
   form.elements.word_count.value = count;
 }
 function updateTime() {
-  const over = document.querySelector('#over-time').checked;
-  minutes.disabled = !over;
-  minutes.required = over;
-  if (!over) minutes.value = '';
-  minutes.setCustomValidity(over && minutes.value !== '' && !(Number.isFinite(Number(minutes.value)) && Number(minutes.value) > config().limit)
-    ? `Enter a completion time greater than ${config().limit} minutes.` : '');
-  form.elements.time_limit_exceeded.value = String(over);
-  form.elements.overrun_minutes.value = over && Number(minutes.value) > config().limit ? String(Number(minutes.value) - config().limit) : '';
+  const measured = timerStartedAt !== null;
+  const seconds = measured ? Math.floor(Math.max(0, (timerEndedAt ?? Date.now()) - timerStartedAt) / 1000) : 0;
+  const pad = value => String(value).padStart(2, '0');
+  const elapsed = `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
+  clock.textContent = elapsed;
+  const over = seconds > config().limit * 60;
+  form.elements.elapsed_seconds.value = measured ? String(seconds) : '';
+  form.elements.elapsed_time.value = measured ? elapsed : '';
+  form.elements.actual_minutes.value = measured ? (seconds / 60).toFixed(2) : '';
+  form.elements.completion_time_status.value = measured ? `${over ? 'Longer than' : 'Within'} ${config().limit} minutes` : '';
+  form.elements.time_limit_exceeded.value = measured ? String(over) : '';
+  form.elements.overrun_minutes.value = measured && over ? ((seconds - config().limit * 60) / 60).toFixed(2) : '';
+  form.elements.time_measurement.value = !measured
+    ? (timingOrigin === 'existing_draft' ? 'Not measured: existing untimed draft' : 'Not started')
+    : timingOrigin === 'existing_draft' ? 'Partial website timing: answer existed before timer started'
+    : timingOrigin === 'paste' ? 'Website timing: started with a pasted answer'
+    : 'Website timing: first answer input to submission';
 }
+answer.addEventListener('input', event => {
+  if (submitting || submitted) return;
+  if (timerStartedAt === null && answer.value.length > 0) {
+    timerStartedAt = Date.now();
+    if (timingOrigin !== 'existing_draft') timingOrigin = event.inputType === 'insertFromPaste' ? 'paste' : 'answer_input';
+  }
+  // After a failed submission, editing resumes the attempt; a retry alone retains the measured time.
+  timerEndedAt = null;
+});
 function renderQuestion() {
   const q = question();
   panel.replaceChildren(); panel.hidden = !q;
@@ -100,8 +129,6 @@ function chooseTask(next, requestedQuestion) {
   document.querySelectorAll('[data-time-limit]').forEach(el => { el.textContent = c.limit; });
   document.querySelectorAll('[data-min-words]').forEach(el => { el.textContent = c.words; });
   document.querySelector('#task-label').textContent = c.label;
-  document.querySelector('#within-time').value = `Within ${c.limit} minutes`;
-  document.querySelector('#over-time').value = `Longer than ${c.limit} minutes`;
   document.querySelector('#time-commitment').name = c.limit === 40 ? 'forty_minute_attempt_confirmed' : 'twenty_minute_attempt_confirmed';
   form.elements.task_type.value = taskType;
   form.elements.expected_minutes.value = c.limit;
@@ -135,10 +162,10 @@ form.addEventListener('submit', async event => {
   if (submitting || submitted) return;
   updateTime(); validateText();
   if (!form.reportValidity() || !question()) return;
-  renderQuestion(); updateCount(); persist();
+  if (timerStartedAt !== null && timerEndedAt === null) timerEndedAt = Math.max(timerStartedAt, Date.now());
+  renderQuestion(); updateCount(); updateTime(); persist();
   form.elements.submitted_at.value = new Date().toISOString();
   const payload = new FormData(form);
-  payload.set('actual_minutes', minutes.disabled ? '' : minutes.value);
   payload.set('time_attempt_confirmed', document.querySelector('#time-commitment').checked ? 'Confirmed' : '');
   submitting = true; fields.disabled = true; tabs.forEach(t => { t.disabled = true; });
   form.setAttribute('aria-busy', 'true'); status.hidden = false; status.dataset.error = 'false'; status.textContent = 'Submitting your writing…';
@@ -160,3 +187,4 @@ const requested = params.get('task');
 const initialTask = Object.hasOwn(configurations, requested) ? requested : 'task-2';
 chooseTask(initialTask, params.get('question') ?? params.get('question_id') ?? undefined);
 fields.disabled = false;
+setInterval(() => { if (!submitting && !submitted && timerStartedAt !== null && timerEndedAt === null) updateTime(); }, 250);

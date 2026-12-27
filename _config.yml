@@ -1,0 +1,19 @@
+# Keep retired classroom materials in Git and out of the GitHub Pages build.
+exclude:
+  - speaking/day-1/
+  - speaking/day-2/
+  - speaking/day-4/
+  - speaking/part-1/
+  - speaking/part-2/
+  - speaking/part-3/
+  - speaking/part-3-listening/
+  - speaking/audio/
+  - speaking/shared/
+  - speaking/01-speaking-beliefs.pdf
+  - speaking/02-speaking-beliefs-evidence-companion.pdf
+  - speaking/03-spoken-english-repertoire-bank.pdf
+  - speaking/04-listen-notice-speak.pdf
+  - content/speaking/
+  - docs/speaking/
+  - docs/speaking-*.md
+  - tests/speaking-*.cjs

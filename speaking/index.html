@@ -11,7 +11,7 @@
 :root{--ink:#172b3a;--muted:#435665;--blue:#216b94;--teal:#087d70;--purple:#7653a3;--amber:#9b520b;--paper:#fff;--soft:#f1f4f6;--radius:9px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:1.4rem}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,Arial,Helvetica,sans-serif;font-size:18px;line-height:1.55}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,Arial,Helvetica,sans-serif;font-size:1.125rem;line-height:1.55}
 main{max-width:1120px;padding:44px 48px 52px;margin:auto}
 h1,h2,h3,p,ul,dl{margin:0}
 h1{font-size:clamp(2.6rem,5.5vw,4.8rem);line-height:1.05;letter-spacing:-.045em;margin:0 0 20px;font-weight:800}
@@ -96,7 +96,7 @@ input[type=range]{width:100%;margin:16px 0 0;accent-color:var(--teal);height:24p
 .sources p{margin-top:10px}
 footer{margin-top:28px;font-size:.9rem}
 .skip{position:absolute;left:-10000px}.skip:focus{left:8px;top:8px;background:#fff;padding:10px;z-index:1}
-@media(max-width:700px){main{padding:27px 20px 38px}body{font-size:17px}h1{margin-bottom:16px}nav{gap:8px 17px;margin-bottom:19px}.timeline{gap:5px}.timeline a{padding:12px 9px;gap:5px}.timeline b{font-size:1rem}.timeline span{font-size:.91rem}.timeline small{font-size:.76rem}.total span{display:block;margin:5px 0 0}.format,.two-col,.qa{grid-template-columns:1fr;gap:18px}.steps{grid-template-columns:1fr 1.25fr 1fr;gap:5px}.step{padding:10px 8px}.step strong{font-size:1rem}.step small{font-size:.8rem}.example,.slider{padding:16px}section{margin-top:33px}.part-heading{gap:5px 12px}}
+@media(max-width:700px){main{padding:27px 20px 38px}body{font-size:1.0625rem}h1{margin-bottom:16px}nav{gap:8px 17px;margin-bottom:19px}.timeline{gap:5px}.timeline a{padding:12px 9px;gap:5px}.timeline b{font-size:1rem}.timeline span{font-size:.91rem}.timeline small{font-size:.76rem}.total span{display:block;margin:5px 0 0}.format,.two-col,.qa{grid-template-columns:1fr;gap:18px}.steps{grid-template-columns:1fr 1.25fr 1fr;gap:5px}.step{padding:10px 8px}.step strong{font-size:1rem}.step small{font-size:.8rem}.example,.slider{padding:16px}section{margin-top:33px}.part-heading{gap:5px 12px}}
 @media(max-width:360px){main{padding-inline:15px}.timeline a{padding-inline:6px}.timeline small{font-size:.7rem}.steps{grid-template-columns:1fr}.step{padding:11px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media print{main{max-width:none;padding:0}nav,footer,.skip{display:none}section{break-inside:avoid}body{font-size:12pt}.timeline a,.step{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -164,12 +164,104 @@ footer{margin-top:28px;font-size:.9rem}
 
 @media print{.weights a,.response{print-color-adjust:exact;-webkit-print-color-adjust:exact}.response,.criterion{break-inside:avoid}}
 </style>
+<script>
+try {
+  if (localStorage.getItem('ielts.speaking.view') === 'classroom')
+    document.documentElement.classList.add('classroom');
+} catch {}
+</script>
+<style>
+@media screen {
+  main{container-type:inline-size;overflow-wrap:anywhere}
+  .title-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;margin-bottom:20px}
+  .title-line h1{margin:0}
+  .view-mode{display:flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--soft);border-radius:var(--radius);max-width:100%}
+  .view-mode button{font:700 .875rem/1.25 Inter,Arial,sans-serif;border:0;border-radius:7px;padding:.55em .85em;min-height:40px;flex:auto;background:transparent;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+  .view-mode button[aria-pressed=true]{background:var(--blue);color:white}
+  .view-mode button:focus-visible{outline:3px solid #c5791b;outline-offset:2px}
+  html.classroom{font-size:175%}
+  .classroom main{max-width:64rem;padding:clamp(18px,3vw,56px)}
+  .classroom h1{font-size:clamp(1.9rem,6vw,3rem)}
+  .classroom .topic-visual{max-width:42rem}
+  .classroom .response-portrait{max-width:22rem}
+  .classroom .timeline small,.classroom .step small,.classroom .label,.classroom .scale,.classroom .caveat{font-size:.95rem}
+  .classroom section + section{margin-top:1.8rem}
+  .classroom .criteria-list,.classroom .responses{gap:1.5rem}
+  .classroom .sources,.classroom footer{font-size:1rem}
+  .classroom .format img{aspect-ratio:auto}
+  .band-detail dl{grid-template-columns:max(55px,3.3rem) 1fr}
+  .weight-top,.scale{flex-wrap:wrap}
+  .part-heading .time{white-space:normal}
+  .clock,.title-line h1{line-height:1.16}
+  .slider input{min-width:0}
+  .skip:focus{max-width:95%;overflow-wrap:anywhere}
+  /* Measure available reading space after font scaling and page padding. */
+  @container (max-width:43rem){
+    .weights{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .criterion,.response,.examples dl{grid-template-columns:1fr;gap:12px}
+    .criterion .code{display:inline;font-size:inherit;margin-right:.3em}
+    .examples dl{gap:2px}
+    .examples dd{margin-bottom:.5em}
+    .response-portrait{max-width:100%;height:auto}
+    .topic-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @container (max-width:39rem){
+    .format,.two-col,.qa,.topic-family,.topic-row{grid-template-columns:1fr;gap:.65rem}
+    .topic-head{display:none}
+    .mobile-label{display:inline-block;font-weight:750;margin-right:.4em}
+    .topic-row div:nth-child(2) .mobile-label{color:var(--blue)}
+    .topic-row div:nth-child(3) .mobile-label{color:var(--teal)}
+    .topic-row div:nth-child(4) .mobile-label{color:var(--purple)}
+    .classroom .steps{grid-template-columns:1fr}
+    .classroom .format img{max-width:26rem}
+  }
+  @container (max-width:29rem){
+    .classroom .timeline,.classroom .weights{grid-template-columns:1fr}
+    .classroom .total span{display:block;margin:5px 0 0}
+    .classroom .timeline a{padding:.5rem .65rem}
+  }
+  @container (max-width:18rem){
+    .timeline,.steps,.weights,.topic-list,.band-detail dl{grid-template-columns:1fr}
+    .band-detail dl{gap:.2em}
+    .band-detail dd{margin-bottom:.65em}
+    .title-line h1{font-size:min(2.6rem,19cqi)}
+    .total,.clock{font-size:min(2rem,17cqi)}
+    .view-mode{width:100%}
+    .view-mode button{padding:.5em .35em}
+    .example,.slider,.examples,.response,.band-guide .band-detail{padding:4cqi}
+    .scale{font-size:min(.85rem,7cqi)}
+  }
+}
+@media screen and (max-width:600px){html.classroom{font-size:150%}}
+@media print{.view-mode{display:none}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the guide</a>
 <main id="main">
 <header id="structure">
+<div class="title-line">
 <h1>IELTS Speaking</h1>
+<div class="view-mode" role="group" aria-label="Viewing mode">
+<button type="button" data-view="student" aria-pressed="true">Student</button>
+<button type="button" data-view="classroom" aria-pressed="false">Classroom</button>
+</div>
+</div>
+<script>
+(() => {
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll('.view-mode button');
+  function show(view) {
+    root.classList.toggle('classroom', view === 'classroom');
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+  }
+  show(root.classList.contains('classroom') ? 'classroom' : 'student');
+  buttons.forEach(button => button.addEventListener('click', () => {
+    show(button.dataset.view);
+    try { localStorage.setItem('ielts.speaking.view', button.dataset.view); } catch {}
+  }));
+})();
+</script>
 <nav aria-label="Page sections"><a href="#part-1">Part 1</a><a href="#part-2">Part 2</a><a href="#part-3">Part 3</a><a href="#topics">Topics</a><a href="#questions">Common questions</a><a href="#criteria">Marking criteria</a><a href="#answers">Example answers</a></nav>
 <p class="about">Information about the test comes only from official IELTS sources. We clearly mark our own advice, our own research and anything that is not confirmed. The explanations use simpler English. Our examples and teaching comments are clearly marked. This is an independent guide.</p>
 </header>

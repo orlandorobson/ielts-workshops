@@ -1,3 +1,4 @@
+import {validContact, contactDetails} from './contact.js';
 import { content } from './content.js';
 import { toMP3 } from './mp3.js';
 import { bundle } from './bundle.js';
@@ -19,7 +20,7 @@ setInterval(updateClock,250);
 const status = text => { $('status').textContent = text; };
 const format = seconds => `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(Math.floor(seconds)%60).padStart(2,'0')}`;
 const release = () => { stream?.getTracks().forEach(t=>{t.onended=null;t.stop();}); stream=null; };
-const validStudent = () => $('student-id').value.trim().length > 0;
+const validStudent = validContact;
 const updateSubmit = () => { $('submit').disabled=finishing || sending || sent || !archive || !canSend() || !validStudent() || !$('upload-consent').checked || archive.size>submission.maxBytes || !answers.some(Boolean) || answers.some(a=>a && !a.complete); };
 const canSend = () => submission.enabled && /^https:\/\/formspree\.io\/f\/[a-zA-Z0-9]+$/.test(submission.endpoint);
 let examinerBusy = false, audioRun = 0, cancelAudio;
@@ -148,12 +149,12 @@ async function review() {
 $('welcome-start').onclick=()=>{$('welcome').hidden=true;$('setup').hidden=false;$('route').focus();};
 const updateStart=()=>{$('start').disabled=!$('consent').checked || !validStudent();};
 $('consent').onchange=updateStart;
-$('student-id').oninput=updateStart;
+$('student-id').oninput=updateStart;$('student-id').onchange=updateStart;$('whatsapp-number').oninput=updateStart;$('whatsapp-number').onchange=updateStart;window.addEventListener('pageshow',updateStart);updateStart();
 $('upload-consent').onchange=updateSubmit;
 $('start').onclick=()=>{
  if(!$('consent').checked || !validStudent())return;
  const route=$('route').value,blocks=[route,...($('include-weekends').checked?['E']:[]),...($('include-relax').checked?['R']:[])];
- attempt={student_identifier:$('student-id').value.trim(),recording_consent_at:new Date().toISOString(),attempt_id:`P1-S01-${crypto.randomUUID()}`,set_id:'P1-S01',version:content.version,content_status:content.status,route,selected_topics:blocks.map(b=>names[b]),topic_order:blocks,started_at:new Date().toISOString(),continuous_recording:false,question_ids:blocks.flatMap(b=>Array.from({length:4},(_,i)=>`${b}0${i+1}`)),events:[]};
+ attempt={...contactDetails(),recording_consent_at:new Date().toISOString(),attempt_id:`P1-S01-${crypto.randomUUID()}`,set_id:'P1-S01',version:content.version,content_status:content.status,route,selected_topics:blocks.map(b=>names[b]),topic_order:blocks,started_at:new Date().toISOString(),continuous_recording:false,question_ids:blocks.flatMap(b=>Array.from({length:4},(_,i)=>`${b}0${i+1}`)),events:[]};
  $('upload-consent').checked=false;$('submit').textContent='Submit complete attempt';answers=[];index=0;sent=false;archive=null;overallStarted=performance.now();overallEnded=0;$('attempt-clock').hidden=false;updateClock();$('setup').hidden=true;$('practice').hidden=false;render(['OPEN',`T-${route}`,attempt.question_ids[0]]);status('');
 };
 $('replay-question').onclick=()=>playExaminer([attempt.question_ids[index]]);
@@ -172,7 +173,7 @@ $('submit').onclick=async()=>{
  sending=true;$('submit').textContent='Uploading…';$('submit').setAttribute('aria-busy','true');$('upload-consent').disabled=true;$('submit').disabled=true;$('review').disabled=true;$('restart').disabled=true;status('Sending your complete attempt…');
  const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),30000);
  try {
-  const data=new FormData();data.append('student_identifier',attempt.student_identifier);data.append('submission_kind','IELTS Speaking Part 1');data.append('upload_consent','Agreed');data.append('upload_consent_at',new Date().toISOString());data.append('attempt_id',attempt.attempt_id);data.append('attempt',JSON.stringify(manifest()));data.append('attachment',archive,`${attempt.attempt_id}.zip`);
+  const data=new FormData();data.append('student_identifier',attempt.student_identifier);data.append('student_name',attempt.student_name);data.append('whatsapp_number',attempt.whatsapp_number);data.append('submission_kind','IELTS Speaking Part 1');data.append('upload_consent','Agreed');data.append('upload_consent_at',new Date().toISOString());data.append('attempt_id',attempt.attempt_id);data.append('attempt',JSON.stringify(manifest()));data.append('attachment',archive,`${attempt.attempt_id}.zip`);
   const response=await fetch(submission.endpoint,{method:'POST',body:data,headers:{Accept:'application/json'},signal:abort.signal});
   const body=await response.json().catch(()=>null);
   if(!response.ok || body?.ok!==true)throw new Error(response.status===429?'Too many requests. Wait before retrying.':`Upload not confirmed (${response.status}). ${body?.errors?.map(e=>e.message).join(' ') || 'Check with your teacher that ZIP uploads are enabled.'}`);

@@ -1,3 +1,4 @@
+import {validContact, contactDetails} from '../part-1/contact.js';
 import {cards} from './content.js';
 import {toMP3} from '../part-1/mp3.js';
 import {bundle} from '../part-1/bundle.js';
@@ -25,14 +26,17 @@ async function prompt(id){
 }
 $('resume').onclick=()=>resumePrompt?.();
 async function begin(){
- if(state!=='setup'||!$('consent').checked||!$('student-id').value.trim())return;
+ if(state!=='setup'||!$('consent').checked||!validContact())return;
  state='requesting';$('start').disabled=true;status('Checking microphone permission…');
  // Unlock the reusable media element directly inside the start gesture for Safari.
  const player=$('examiner');player.src='assets/v0.2.0/P2-S01-BRIEF-SHORT.mp3';player.muted=true;const unlock=player.play().then(()=>{player.pause();player.currentTime=0;player.muted=false;}).catch(()=>{player.muted=false;});
  try{
  stream=await navigator.mediaDevices.getUserMedia({audio:true});await unlock;
+ if(!validContact() || !$('consent').checked){
+  release();state='setup';updateStart();status('Check your contact details and recording consent.');return;
+ }
  card=cards.find(c=>c.id===$('card-select').value);
- attempt={schema_version:1,attempt_id:`P2-S01-${crypto.randomUUID()}`,student_identifier:$('student-id').value.trim(),recording_consent_at:stamp(),set_id:'ielts-speaking-part-2-set-1',content_version:'0.2.0',content_status_at_attempt:'draft',review_status:'pending_editorial_approval',card_id:card.id,exact_card_text_snapshot:card.text,instruction_version:'0.2.0',audio_asset_version:'0.2.0',audio_asset_ids:[],started_at_utc:stamp(),preparation_target_seconds:60,speaking_target_seconds:120,automatic_stop:false,practice_features_used:['learner_selected_card','noninterrupting','learner_controlled_finish'],events:[],complete:false};
+ attempt={schema_version:1,attempt_id:`P2-S01-${crypto.randomUUID()}`,...contactDetails(),recording_consent_at:stamp(),set_id:'ielts-speaking-part-2-set-1',content_version:'0.2.0',content_status_at_attempt:'draft',review_status:'pending_editorial_approval',card_id:card.id,exact_card_text_snapshot:card.text,instruction_version:'0.2.0',audio_asset_version:'0.2.0',audio_asset_ids:[],started_at_utc:stamp(),preparation_target_seconds:60,speaking_target_seconds:120,automatic_stop:false,practice_features_used:['learner_selected_card','noninterrupting','learner_controlled_finish'],events:[],complete:false};
  stream.getTracks().forEach(t=>t.onended=()=>{event('microphone_ended');if(state==='speaking')finish(true);else{status('Microphone disconnected. Reload to check permission and start again.');}});
  blob=null;archive=null;sent=false;$('upload-consent').checked=false;$('setup').hidden=true;$('result').hidden=true;$('practice').hidden=false;$('finish').hidden=true;renderCard();state='prompts';status('Microphone ready. Keep this page in the foreground.');
  await prompt('BRIEF-SHORT');await prompt('CARD-INTRO');await prompt('PREP-START');
@@ -67,14 +71,14 @@ async function packageAttempt(){
  }catch(e){archive=null;$('package-status').textContent=`MP3 conversion failed. Your recording is retained. Retry packaging: ${e.message}`;const a=$('download');a.href=answerURL;a.download=`${card.id}-original.${blob.type.includes('mp4')?'m4a':'webm'}`;a.textContent='Download original recording backup';a.hidden=false;}
  finally{packaging=false;$('package').disabled=false;$('rerecord').disabled=false;$('new').disabled=false;submitControl();}
 }
-function updateStart(){$('start').disabled=state!=='setup'||!$('consent').checked||!$('student-id').value.trim();}
-$('consent').onchange=updateStart;$('student-id').oninput=updateStart;$('start').onclick=begin;$('finish').onclick=()=>finish();$('package').onclick=packageAttempt;$('upload-consent').onchange=submitControl;
+function updateStart(){$('start').disabled=state!=='setup'||!$('consent').checked||!validContact();}
+$('consent').onchange=updateStart;$('student-id').oninput=updateStart;$('student-id').onchange=updateStart;$('whatsapp-number').oninput=updateStart;$('whatsapp-number').onchange=updateStart;window.addEventListener('pageshow',updateStart);updateStart();$('start').onclick=begin;$('finish').onclick=()=>finish();$('package').onclick=packageAttempt;$('upload-consent').onchange=submitControl;
 function reset(){if(sending||packaging||!confirm('Have you downloaded your backup? A new attempt replaces this recording on the page.'))return;state='setup';$('result').hidden=true;$('setup').hidden=false;$('download').hidden=true;$('download').textContent='Download backup ZIP';$('phase-controls').classList.remove('target');$('submit').textContent='Submit Part 2';archive=null;blob=null;status('');updateStart();}
 $('rerecord').onclick=reset;$('new').onclick=reset;
 $('submit').onclick=async()=>{
  submitControl();if($('submit').disabled)return;sending=true;submitControl();$('rerecord').disabled=true;$('new').disabled=true;$('package').disabled=true;$('submit').textContent='Uploading…';const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
  try{
- const data=new FormData();data.append('student_identifier',attempt.student_identifier);data.append('submission_kind','IELTS Speaking Part 2');data.append('upload_consent','Agreed');data.append('upload_consent_at',stamp());data.append('attempt_id',attempt.attempt_id);data.append('attempt',JSON.stringify(attempt));data.append('attachment',archive,`${attempt.attempt_id}.zip`);
+ const data=new FormData();data.append('student_identifier',attempt.student_identifier);data.append('student_name',attempt.student_name);data.append('whatsapp_number',attempt.whatsapp_number);data.append('submission_kind','IELTS Speaking Part 2');data.append('upload_consent','Agreed');data.append('upload_consent_at',stamp());data.append('attempt_id',attempt.attempt_id);data.append('attempt',JSON.stringify(attempt));data.append('attachment',archive,`${attempt.attempt_id}.zip`);
  const response=await fetch(endpoint,{method:'POST',body:data,headers:{Accept:'application/json'},signal:controller.signal});const body=await response.json().catch(()=>null);if(!response.ok||body?.ok!==true)throw Error(`Upload not confirmed (${response.status}). ${body?.errors?.map(e=>e.message).join(' ')||'Check ZIP upload access with your teacher.'}`);sent=true;status('Formspree accepted your attempt. Keep your backup. Your teacher must confirm receipt and attachment access.');
  }catch(e){status(`${e.name==='AbortError'?'Upload timed out.':e.message} Your backup is available. Check with your teacher before retrying to avoid duplicates. Reference: ${attempt.attempt_id}`);}
  finally{clearTimeout(timeout);sending=false;$('rerecord').disabled=false;$('new').disabled=false;$('package').disabled=false;$('submit').textContent=sent?'Accepted by Formspree':'Retry submission';submitControl();}

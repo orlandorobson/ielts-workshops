@@ -1,3 +1,4 @@
+import {validContact, contactDetails} from '../part-1/contact.js';
 import {toMP3} from '../part-1/mp3.js';
 import {bundle} from '../part-1/bundle.js';
 import {sets,audioScripts} from './content.js';
@@ -22,14 +23,18 @@ function play(id,done){
 function listen(){if(state!=='ready')return;play(qid(),()=>{state='ready';heard=true;$('phase').textContent='Ready to record';status('');controls();});}
 for(let i=1;i<=3;i++)$('set-select').add(new Option(titles[i-1],i));
 for(let i=1;i<=6;i++)$('question-select').add(new Option(`Question ${i}`,i));
-function startControl(){$('start').disabled=state!=='setup'||!$('student-id').value.trim()||!$('consent').checked;}
-$('student-id').oninput=startControl;$('consent').onchange=startControl;
+function startControl(){$('start').disabled=state!=='setup'||!validContact()||!$('consent').checked;}
+$('student-id').oninput=startControl;$('student-id').onchange=startControl;$('whatsapp-number').oninput=startControl;$('whatsapp-number').onchange=startControl;window.addEventListener('pageshow',startControl);startControl();$('consent').onchange=startControl;
 $('start').onclick=async()=>{
- if($('start').disabled)return;state='requesting';startControl();
+ startControl();if($('start').disabled)return;state='requesting';startControl();
  // Start playback inside the gesture to unlock the audio element on mobile Safari.
  const player=$('examiner');player.src=asset('P3-GENERAL-INTRO');player.muted=true;const unlock=player.play().then(()=>{player.pause();player.muted=false;}).catch(()=>{player.muted=false;});
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});await unlock;release();selected=Number($('set-select').value);answers=new Map();question=1;sent=false;invalidate();
- attempt={schema_version:1,attempt_id:`P3-S${selected}-${crypto.randomUUID()}`,submission_kind:'IELTS Speaking Part 3',student_identifier:$('student-id').value.trim(),recording_consent_at:stamp(),started_at_utc:stamp(),set_id:`P3-S${selected}`,set_title:titles[selected-1],max_answer_seconds:90,audio_asset_ids:[],responses:[]};
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true});await unlock;
+ if(!validContact() || !$('consent').checked){
+  release();state='setup';startControl();status('Check your contact details and recording consent.');return;
+ }
+ release();selected=Number($('set-select').value);answers=new Map();question=1;sent=false;invalidate();
+ attempt={schema_version:1,attempt_id:`P3-S${selected}-${crypto.randomUUID()}`,submission_kind:'IELTS Speaking Part 3',...contactDetails(),recording_consent_at:stamp(),started_at_utc:stamp(),set_id:`P3-S${selected}`,set_title:titles[selected-1],max_answer_seconds:90,audio_asset_ids:[],responses:[]};
  $('setup').hidden=true;$('practice').hidden=false;$('set-title').textContent=titles[selected-1];$('question-select').value='1';showAnswer();play('P3-GENERAL-INTRO',()=>play(`P3-S${selected}-INTRO`,()=>{state='ready';listen();}));
  }catch(e){release();state='setup';startControl();status(`Could not begin: ${e.message}. Allow microphone access and try again.`);}
 };
@@ -55,7 +60,7 @@ $('package').onclick=async()=>{
 $('upload-consent').onchange=controls;
 $('submit').onclick=async()=>{
  if($('submit').disabled)return;state='uploading';controls();$('submit').textContent='Uploading…';const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
- try{const data=new FormData();for(const [key,value] of Object.entries({student_identifier:attempt.student_identifier,submission_kind:'IELTS Speaking Part 3',attempt_id:attempt.attempt_id,set_id:attempt.set_id,upload_consent:'Agreed',upload_consent_at:stamp(),attempt:JSON.stringify(attempt)}))data.append(key,value);data.append('attachment',archive,`${attempt.attempt_id}.zip`);const response=await fetch(submission.endpoint,{method:'POST',body:data,headers:{Accept:'application/json'},signal:controller.signal});const body=await response.json().catch(()=>null);if(!response.ok||body?.ok!==true)throw Error(`Upload not confirmed (${response.status}). ${body?.errors?.map(e=>e.message).join(' ')||''}`);sent=true;status('Formspree accepted your Part 3 attempt. Keep your backup. Ask your teacher to confirm receipt and attachment access.');
+ try{const data=new FormData();for(const [key,value] of Object.entries({student_identifier:attempt.student_identifier,student_name:attempt.student_name,whatsapp_number:attempt.whatsapp_number,submission_kind:'IELTS Speaking Part 3',attempt_id:attempt.attempt_id,set_id:attempt.set_id,upload_consent:'Agreed',upload_consent_at:stamp(),attempt:JSON.stringify(attempt)}))data.append(key,value);data.append('attachment',archive,`${attempt.attempt_id}.zip`);const response=await fetch(submission.endpoint,{method:'POST',body:data,headers:{Accept:'application/json'},signal:controller.signal});const body=await response.json().catch(()=>null);if(!response.ok||body?.ok!==true)throw Error(`Upload not confirmed (${response.status}). ${body?.errors?.map(e=>e.message).join(' ')||''}`);sent=true;status('Formspree accepted your Part 3 attempt. Keep your backup. Ask your teacher to confirm receipt and attachment access.');
  }catch(e){status(`${e.name==='AbortError'?'Upload timed out.':e.message} Keep your backup. Check with your teacher before retrying to avoid duplicates.`);}finally{clearTimeout(timeout);state='ready';$('submit').textContent=sent?'Accepted by Formspree':'Retry submission';controls();}
 };
 $('new').onclick=()=>{if(state!=='ready'||(answers.size&&!confirm('Have you downloaded your backup? Choosing another set removes these recordings from this page.')))return;answers.clear();invalidate();$('answer').pause();$('examiner').pause();showAnswer();$('upload-consent').checked=false;attempt=null;state='setup';$('practice').hidden=true;$('setup').hidden=false;status('');startControl();};

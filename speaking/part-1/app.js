@@ -1,11 +1,13 @@
+import {microphone,bounded,fallback} from '../recording.js';
 import {validContact, contactDetails} from './contact.js';
 import { content } from './content.js';
 import { toMP3 } from './mp3.js';
-import { bundle } from './bundle.js';
+import { bundle as makeZip } from './bundle.js';
 import { submission } from './submission-config.js';
+const bundle=files=>bounded(makeZip(files),60000);
 const $ = id => document.getElementById(id);
 const names = {W:'Work',S:'Studies',D:'Daily routine',E:'Weekends',R:'Places to relax'};
-let attempt, answers = [], index = 0, state = 'idle', recorder, stream, timer, started, interrupted, archive, archiveURL, sending = false, sent = false;
+let attempt, answers = [], index = 0, state = 'idle', recorder, stream, timer, started, archive, archiveURL, sending = false, sent = false;
 let overallStarted = 0, overallEnded = 0, finishing = false;
 const totalSeconds = () => overallStarted ? ((overallEnded || performance.now()) - overallStarted)/1000 : 0;
 function updateClock() {
@@ -56,13 +58,13 @@ async function playExaminer(ids) {
 }
 function controls() {
  const busy = finishing || state==='requesting' || state==='recording' || state==='stopping';
- $('record').hidden = state==='recording' || state==='stopping'; $('record').disabled=busy || examinerBusy;
+ $('record').hidden = state==='recording' || state==='stopping'; $('record').disabled=busy || examinerBusy || !mic.ready;
  $('replay-question').disabled=busy || examinerBusy;
  $('stop').hidden=state!=='recording' && state!=='stopping'; $('stop').disabled=state==='stopping';
  $('previous').disabled=busy || index===0; $('next').disabled=busy || !answers[index]?.complete;
  $('finish').disabled=busy;
  $('record').textContent=answers[index]?'Record again':'Start recording';
- $('record-state').textContent=({idle:'Ready',requesting:'Requesting microphone…',recording:'Recording',stopping:'Saving answer…',stopped:'Answer saved'})[state];
+ $('record-state').textContent=({idle:'Ready',requesting:'Requesting microphone…',recording:'Recording',stopping:'Saving and checking recording…',stopped:'Answer saved and validated'})[state];
 }
 function render(audioIds = []) {
  stopExaminer();
@@ -81,45 +83,36 @@ async function record() {
  state='requesting';controls();status('Requesting microphone access…');
  try {
   document.querySelectorAll('audio').forEach(a=>a.pause());
-  stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
-  recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);
-  const chunks=[]; interrupted=false;
-  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  recorder.onstop=()=>{
-   clearInterval(timer); release();
-   const blob=new Blob(chunks,{type:recorder.mimeType || chunks[0]?.type || 'audio/webm'});
-   const duration=Number(((performance.now()-started)/1000).toFixed(2));
-   if(blob.size){
-    if(answers[index])URL.revokeObjectURL(answers[index].url);
-    answers[index]={blob,url:URL.createObjectURL(blob),duration_seconds:duration,complete:!interrupted,recorded_at:new Date().toISOString()};
-    archive=null;sent=false;render();
-   } else {state=answers[index]?'stopped':'idle';controls();}
-   status(interrupted?'Recording interrupted. Listen to the partial answer, then record again. Earlier answers are safe.':blob.size?'Answer saved. Listen back, record again, or continue.':'No audio captured. Your earlier recording, if any, is safe. Try again.');
-  };
-  recorder.onerror=()=>stop(true);
-  stream.getAudioTracks().forEach(t=>t.onended=()=>stop(true));
-  recorder.start(250); started=performance.now(); state='recording'; $('elapsed').textContent='00:00';$('answer-player').hidden=true;
+  stream=await mic.open();
+  const slot=index,id=attempt.question_ids[slot];
+  recorder=mic.record(stream,'P1-S01-'+id,()=>{
+   state='stopping';clearInterval(timer);controls()
+  },(result,message)=>{
+   release();
+   if(result){
+    if(answers[slot])URL.revokeObjectURL(answers[slot].url);
+    answers[slot]={blob:result.blob,url:URL.createObjectURL(result.blob),duration_seconds:result.duration,complete:true,recorded_at:result.capturedAt};
+    archive=null;sent=false;
+   }
+   render();status(message);
+  });
+  started=performance.now(); state='recording'; $('elapsed').textContent='00:00';$('answer-player').hidden=true;
   timer=setInterval(()=>{$('elapsed').textContent=format((performance.now()-started)/1000);},200);
   controls();status('');$('stop').focus();
  } catch(error) {
-  release();state=answers[index]?'stopped':'idle';controls();status('Could not start recording. Allow microphone access, check your microphone, then try again. Saved answers are safe.');
+  release();mic.reset('Test your microphone again.',true);render();status('Recording failed — please try again. Saved answers are safe.');
  }
 }
-function stop(failed=false) {
- if(state!=='recording')return;
- interrupted=failed;state='stopping';clearInterval(timer);controls();
- if(recorder.state!=='inactive')recorder.stop();
-}
+function stop(){if(state==='recording')recorder()}
 function manifest() {
  return {...attempt,total_elapsed_seconds:Number(totalSeconds().toFixed(2)),target_seconds:240,recorded_answers:answers.filter(Boolean).length,complete:answers.length===attempt.question_ids.length && answers.every(a=>a?.complete),questions:attempt.question_ids.map((id,i)=>{
   const a=answers[i],ext=a?.blob.type.includes('mp4')?'m4a':a?.blob.type.includes('ogg')?'ogg':'webm';
-  return {order:i+1,topic:names[id[0]],status:!a?'not_recorded':a.complete?'recorded':'interrupted',id:`P1-S01-${id}`,text:content.questions[id],audio_file:a?`P1-S01-${id}.${a.mp3?'mp3':ext}`:null,original_audio_file:a?`${a.mp3?'originals/':''}P1-S01-${id}.${ext}`:null,original_audio_bytes:a?.blob.size,original_audio_mime:a?.blob.type,duration_seconds:a?.duration_seconds,audio_bytes:(a?.mp3 || a?.blob)?.size,audio_mime:(a?.mp3 || a?.blob)?.type,complete:a?.complete,recorded_at:a?.recorded_at};
+  return {order:i+1,topic:names[id[0]],status:!a?'not_recorded':a.complete?'recorded':'interrupted',id:`P1-S01-${id}`,text:content.questions[id],audio_file:a?`P1-S01-${id}.${a.mp3?'mp3':ext}`:null,original_audio_file:a?`${a.mp3?'originals/':''}P1-S01-${id}.${ext}`:null,conversion_status:a?(a.mp3?'mp3':'native'):null,original_audio_bytes:a?.blob.size,original_audio_mime:a?.blob.type,duration_seconds:a?.duration_seconds,audio_bytes:(a?.mp3 || a?.blob)?.size,audio_mime:(a?.mp3 || a?.blob)?.type,complete:a?.complete,recorded_at:a?.recorded_at};
  })};
 }
 async function review() {
  if(finishing || ['requesting','recording','stopping'].includes(state))return;
- finishing=true;controls();
+ finishing=true;archive=null;controls();
  stopExaminer();
  await playExaminer(['CLOSE']);
  overallEnded=performance.now();attempt.finished_at=new Date().toISOString();updateClock();
@@ -127,7 +120,7 @@ async function review() {
  $('download').hidden=true;$('submit').disabled=true;status('Preparing your complete attempt…');
  $('review').disabled=true;$('restart').disabled=true;
  let conversionFailed=false;
- for(let i=0;i<answers.length;i++){const a=answers[i];if(!a || a.mp3)continue;status(`Preparing MP3 ${i+1} of ${attempt.question_ids.length}… Keep this page open.`);try{a.mp3=await toMP3(a.blob);}catch{conversionFailed=true;}}
+ for(let i=0;i<answers.length;i++){const a=answers[i];if(!a || a.mp3)continue;status(`Preparing MP3 ${i+1} of ${attempt.question_ids.length}… Keep this page open.`);try{a.mp3=await bounded(toMP3(a.blob),125000);}catch{conversionFailed=true;}}
  const meta=manifest();
  meta.questions.forEach((q,i)=>{
   const box=document.createElement('div'),label=document.createElement('p'),audio=document.createElement('audio');
@@ -142,17 +135,18 @@ async function review() {
   $('package-status').textContent=`One ZIP · ${meta.recorded_answers}/${meta.question_ids.length} recordings · ${meta.complete?'Complete':'Partial'} attempt + manifest + original audio backup · ${(archive.size/1024/1024).toFixed(2)} MB`;
   updateSubmit();
   $('submission-note').textContent=!canSend()?'Online submission is not connected yet. Download this complete attempt to share with your teacher.':archive.size>submission.maxBytes?'This attempt exceeds the upload limit. Download it to share with your teacher.':'Maximum ZIP size: 25 MB. Agree below to submit. Partial attempts include all saved answers and mark missing questions. Interrupted recordings must be recorded again. Keep a downloaded backup.';
-  status(conversionFailed?'Some MP3 conversions failed. This ZIP preserves those original recordings. Choose Review answers, then finish again to retry conversion.':'MP3 recordings are ready. Original audio is included in the originals folder as a backup.');
- }catch {status('Could not package your attempt. Your answers are safe; review them and try again.');}
+  status(conversionFailed?fallback:'MP3 recordings are ready. Original audio is included in the originals folder as a backup.');
+ }catch {$('package-status').textContent='ZIP unavailable. Download individual originals below.';status('Could not package your attempt. Your answers are safe; review them and try again.');}
  finishing=false;updateSubmit();$('review').disabled=false;$('restart').disabled=false;$('result-title').focus();
 }
 $('welcome-start').onclick=()=>{$('welcome').hidden=true;$('setup').hidden=false;$('route').focus();};
-const updateStart=()=>{$('start').disabled=!$('consent').checked || !validStudent();};
+const mic=microphone(()=>{updateStart();if(attempt)controls()});
+const updateStart=()=>{$('start').disabled=!mic.ready||!$('consent').checked || !validStudent();};
 $('consent').onchange=updateStart;
 $('student-id').oninput=updateStart;$('student-id').onchange=updateStart;$('whatsapp-number').oninput=updateStart;$('whatsapp-number').onchange=updateStart;window.addEventListener('pageshow',updateStart);updateStart();
 $('upload-consent').onchange=updateSubmit;
 $('start').onclick=()=>{
- if(!$('consent').checked || !validStudent())return;
+ if(!mic.ready||!$('consent').checked || !validStudent())return;
  const route=$('route').value,blocks=[route,...($('include-weekends').checked?['E']:[]),...($('include-relax').checked?['R']:[])];
  attempt={...contactDetails(),recording_consent_at:new Date().toISOString(),attempt_id:`P1-S01-${crypto.randomUUID()}`,set_id:'P1-S01',version:content.version,content_status:content.status,route,selected_topics:blocks.map(b=>names[b]),topic_order:blocks,started_at:new Date().toISOString(),continuous_recording:false,question_ids:blocks.flatMap(b=>Array.from({length:4},(_,i)=>`${b}0${i+1}`)),events:[]};
  $('upload-consent').checked=false;$('submit').textContent='Submit complete attempt';answers=[];index=0;sent=false;archive=null;overallStarted=performance.now();overallEnded=0;$('attempt-clock').hidden=false;updateClock();$('setup').hidden=true;$('practice').hidden=false;render(['OPEN',`T-${route}`,attempt.question_ids[0]]);status('');
@@ -166,7 +160,7 @@ $('review').onclick=()=>{if(sending || finishing)return;overallEnded=0;delete at
 $('restart').onclick=()=>{
  if(sending || finishing || !confirm('Have you saved this attempt? Starting a new attempt removes these recordings from this page.'))return;
  stopExaminer();answers.forEach(a=>a && URL.revokeObjectURL(a.url));if(archiveURL)URL.revokeObjectURL(archiveURL);answers=[];attempt=null;archive=null;
- overallStarted=0;overallEnded=0;$('attempt-clock').hidden=true;$('result').hidden=true;$('setup').hidden=false;status('');
+ overallStarted=0;overallEnded=0;$('attempt-clock').hidden=true;$('result').hidden=true;$('setup').hidden=false;mic.clear();status('');
 };
 $('submit').onclick=async()=>{
  updateSubmit();if($('submit').disabled)return;

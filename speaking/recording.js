@@ -1,7 +1,7 @@
 // Only technical events are retained, in memory, when explicitly enabled.
 const debug = new URLSearchParams(location.search).has('diagnostics'),
   events = [];
-function log(event, details = {}) {
+export function log(event, details = {}) {
   if (debug) events.push({ ms: Math.round(performance.now()), event, ...details });
 }
 const mp4 = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'],
@@ -293,6 +293,10 @@ export function capture(stream, type, onSaving, done) {
   }, 500);
   began = Date.now();
   transition('start');
+  if (debug) {
+    const trace = (e) => log('track ' + e.type, { state: track.readyState, muted: track.muted });
+    for (const type of ['mute', 'unmute', 'ended']) track.addEventListener(type, trace);
+  }
   track.addEventListener('ended', interrupt);
   track.addEventListener('mute', interrupt);
   document.addEventListener('visibilitychange', hidden);
@@ -300,7 +304,7 @@ export function capture(stream, type, onSaving, done) {
   return stop;
 }
 
-export function microphone(update) {
+export function microphone(update, deferTest = () => false) {
   const $ = (id) => document.getElementById(id),
     panel = document.createElement('div'),
     backups = document.createElement('div');
@@ -365,7 +369,7 @@ export function microphone(update) {
     if (rotate) index = (index + 1) % candidates.length;
     if ($('setup').hidden) $('status').before(panel);
     else $('start').before(panel);
-    panel.hidden = false;
+    panel.hidden = deferTest();
     message.textContent = reason;
     refresh();
   }
@@ -390,6 +394,7 @@ export function microphone(update) {
   }
   consent.addEventListener('change', () => reset());
   navigator.mediaDevices?.addEventListener('devicechange', () => {
+    log('device change');
     if (ready || busy || !player.hidden) reset('Audio devices changed. Test again.');
   });
   player.onended = () => {
@@ -411,6 +416,7 @@ export function microphone(update) {
     if (confirm.hidden || !consent.checked) return;
     discard();
     ready = true;
+    log('preflight confirmed');
     message.textContent = 'Microphone ready.';
     panel.hidden = $('setup').hidden;
     refresh();
@@ -482,6 +488,7 @@ export function microphone(update) {
             reset('Test failed. Check your microphone and try another format.', true);
             return;
           }
+          log('preflight captured');
           actual = extension(result.blob);
           player.hidden = false;
           player.src = URL.createObjectURL(result.blob);
@@ -511,14 +518,18 @@ export function microphone(update) {
   };
   async function open() {
     if (!ready || !consent.checked) throw Error('Test your microphone first');
+    log('answer microphone requested');
     const token = epoch,
       stream = await acquire().catch((e) => {
         log('microphone error', { name: e.name });
         throw e;
       });
     try {
-      if (token !== epoch || check(stream).getSettings().deviceId !== device)
+      if (token !== epoch || check(stream).getSettings().deviceId !== device) {
+        log('microphone changed');
         throw Error('Microphone changed');
+      }
+      log('answer microphone ready');
       return stream;
     } catch (e) {
       close(stream);

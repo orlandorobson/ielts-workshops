@@ -58,7 +58,9 @@ const { chromium } = require('playwright'),
       performance.now = () => now() + 61000;
     });
     await p.click('#finish');
-    await p.waitForSelector('#setup:visible');
+    await p.waitForSelector('#mic-test:visible');
+    assert(await p.isVisible('#cue-card'));
+    assert(await p.isHidden('#setup'));
     assert(await p.isDisabled('#start'));
     assert(await p.isEnabled('#mic-test'));
     assert(await p.isHidden('#download'));

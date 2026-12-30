@@ -53,3 +53,15 @@ Copy one row per case. Mark failures and unperformed steps explicitly.
 | | | | | | | Not run | |
 
 Stop rollout on lost audio, clipping of words, unexplained duration differences, false saved states or failed recovery. Keep synthetic diagnostics for review. Delete local test files after review.
+
+## Second repair — Part 2 iPad Pro retest
+
+Use the new private HTTPS link with diagnostics enabled. The earlier ZIP and first QR code are for the previous build. For this local server, browser policy blocks outgoing connections and form submissions. Do not submit or enter real contact information.
+
+1. Use the built-in speakers and microphone. Note the actual iPadOS version, Safari version and volume. Repeat the five-second microphone check and confirm the entire playback.
+2. Tap Start practice. Note any sudden volume change during the introduction. After the third prompt, check that the countdown continues past 00:50 and reaches zero. The app should have no open microphone stream during the prompts or preparation.
+3. Wait for the speaking prompt to end AND the screen to show “Recording your answer”. If Safari requires permission or a tap, follow the message on the same card. If the input changed, repeat the short check below the card and tap Start recording now. The full preparation should not repeat.
+4. Speak for 2 minutes 10 seconds. Finish manually. Check both ends of the recording, duration, download and ZIP. Save diagnostics before navigating away, including on failure. A failed answer must preserve the card and allow another attempt.
+5. Record the exact screen text, time remaining and audio route if anything unexpected happens. Stop on a certificate warning. Remove temporary test profiles from Settings after testing.
+
+For automated checks, serve the checkout at 127.0.0.1:8017. Run node tests/speaking-part-2-lifecycle.cjs and repeat with ENGINE=webkit. The test waits past the reported ten-second reset, simulates an input change and denial, then checks recovery, packaging and diagnostic events. Set REAL_TIMERS=1 for a full minute. These tests use generated input and cannot establish actual iPad speaker volume or microphone quality.

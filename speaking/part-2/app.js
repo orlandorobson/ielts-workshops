@@ -1,4 +1,4 @@
-import {microphone,bounded,nativeFile,fallback} from '../recording.js';
+import {microphone,bounded,nativeFile,fallback,log} from '../recording.js?v=part2-recovery-2';
 import {validContact, contactDetails} from '../part-1/contact.js';
 import {cards} from './content.js';
 import {toMP3} from '../part-1/mp3.js';
@@ -9,21 +9,31 @@ const scripts={'BRIEF-SHORT':"Now, you're going to talk about a topic for one to
 let state='setup',stream,recorder,attempt,card,blob,archive,answerURL,zipURL,clockTimer,startTime,resumePrompt,sending=false,sent=false,packaging=false;
 const status=s=>$('status').textContent=s;
 const stamp=()=>new Date().toISOString();
-const event=(type,extra={})=>attempt.events.push({type,at:stamp(),...extra});
+const event=(type,extra={})=>{
+ log(type,{phase:state,prompt:extra.audio_asset_id});
+ attempt.events.push({type,at:stamp(),...extra});
+};
+log('part 2 lifecycle v2');
+if (navigator.audioSession) {
+ const session=navigator.audioSession;
+ const trace=()=>log('audio session',{state:session.state,type:session.type,phase:state});
+ session.addEventListener?.('statechange',trace);
+ trace();
+}
+for(const type of ['volumechange','pause','waiting','playing','error']){
+ $('examiner').addEventListener(type,()=>log('examiner '+type,{phase:state,volume:$('examiner').volume,muted:$('examiner').muted}));
+}
 const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s)%60).padStart(2,'0')}`;
 const release=()=>{stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});stream=null;};
 function submitControl(){$('submit').disabled=!archive||archive.size>maxBytes||!$('upload-consent').checked||sending||sent||packaging||!attempt?.complete;}
 for(const c of cards){const o=document.createElement('option');o.value=c.id;o.textContent=`${c.id} · ${c.title}`;$('card-select').append(o);}
 function renderCard(){const lines=card.text.split('\n');$('cue-card').replaceChildren();const h=document.createElement('h2');h.textContent=lines[0];$('cue-card').append(h);const label=document.createElement('p');label.textContent='You should say:';const ul=document.createElement('ul');for(const line of lines.filter(l=>l.startsWith('- '))){const li=document.createElement('li');li.textContent=line.slice(2);ul.append(li);}const ending=document.createElement('p');ending.textContent=lines.filter(Boolean).at(-1);$('cue-card').append(label,ul,ending);}
-async function prompt(id,signal){
- signal?.throwIfAborted();
+async function prompt(id){
  const player=$('examiner');$('phase').textContent='Listen to the practice examiner';$('prompt-text').textContent=scripts[id];$('prompt-fallback').hidden=false;$('prompt-fallback').open=false;
  const asset=`P2-S01-${id}`;event('prompt_requested',{audio_asset_id:asset});
- await new Promise((resolve,reject)=>{
+ await new Promise(resolve=>{
  let settled=false,timeout;
- const cancel=()=>{settled=true;clearTimeout(timeout);player.pause();player.onended=player.onerror=resumePrompt=null;$('resume').hidden=true;reject(Error('Microphone disconnected'))};
- signal?.addEventListener('abort',cancel,{once:true});
- const done=()=>{if(settled)return;signal?.removeEventListener('abort',cancel);settled=true;clearTimeout(timeout);player.onended=null;player.onerror=null;resumePrompt=null;$('resume').hidden=true;event('prompt_ended',{audio_asset_id:asset});resolve();};
+ const done=()=>{if(settled)return;settled=true;clearTimeout(timeout);player.onended=null;player.onerror=null;resumePrompt=null;$('resume').hidden=true;event('prompt_ended',{audio_asset_id:asset});resolve();};
  const blocked=()=>{if(settled)return;clearTimeout(timeout);player.pause();$('resume').hidden=false;status('Audio paused or unavailable. Tap to retry this prompt; timing waits until it finishes. You can also open “Can’t hear? Read the prompt”.');event('prompt_retry_required',{audio_asset_id:asset});};
  const play=()=>{if(settled)return;$('resume').hidden=true;status('');player.currentTime=0;event('prompt_play',{audio_asset_id:asset});timeout=setTimeout(blocked,60000);player.play().catch(blocked);};
  player.onended=done;player.onerror=blocked;player.src=`assets/v0.2.0/${asset}.mp3`;resumePrompt=()=>{player.load();play();};play();
@@ -32,34 +42,61 @@ async function prompt(id,signal){
 $('resume').onclick=()=>resumePrompt?.();
 async function begin(){
  if(!mic.ready||state!=='setup'||!$('consent').checked||!validContact())return;
- state='requesting';$('start').disabled=true;status('Checking microphone permission…');
- // Unlock the reusable media element directly inside the start gesture for Safari.
- const player=$('examiner');player.src='assets/v0.2.0/P2-S01-BRIEF-SHORT.mp3';player.muted=true;const unlock=player.play().then(()=>{player.pause();player.currentTime=0;player.muted=false;}).catch(()=>{player.muted=false;});
- try{
- stream=await mic.open();await bounded(unlock);
- if(!mic.ready||!validContact() || !$('consent').checked){
-  release();state='setup';updateStart();status('Check your contact details and recording consent.');return;
- }
+ // Start the actual briefing in the user gesture, without muted priming or an open microphone.
+ state='prompts';$('start').disabled=true;
  card=cards.find(c=>c.id===$('card-select').value);
  attempt={schema_version:1,attempt_id:`P2-S01-${crypto.randomUUID()}`,...contactDetails(),recording_consent_at:stamp(),set_id:'ielts-speaking-part-2-set-1',content_version:'0.2.0',content_status_at_attempt:'draft',review_status:'pending_editorial_approval',card_id:card.id,exact_card_text_snapshot:card.text,instruction_version:'0.2.0',audio_asset_version:'0.2.0',audio_asset_ids:[],started_at_utc:stamp(),preparation_target_seconds:60,speaking_target_seconds:120,automatic_stop:false,practice_features_used:['learner_selected_card','noninterrupting','learner_controlled_finish'],events:[],complete:false};
- blob=null;archive=null;sent=false;$('upload-consent').checked=false;$('setup').hidden=true;$('result').hidden=true;$('practice').hidden=false;$('finish').hidden=true;renderCard();state='prompts';status('Microphone ready. Keep this page in the foreground.');
- // Maintain the gesture-acquired stream through the briefing. Never silently switch devices.
- const preparation=new AbortController(),signal=preparation.signal;
- const disconnect=()=>preparation.abort();
- const track=stream.getAudioTracks()[0];
- track.addEventListener('ended',disconnect,{signal});track.addEventListener('mute',disconnect,{signal});
- if(track.readyState!=='live'||track.muted)disconnect();
- await prompt('BRIEF-SHORT',signal);await prompt('CARD-INTRO',signal);await prompt('PREP-START',signal);
- if(!stream?.active)throw Error('Microphone disconnected');
+ blob=null;archive=null;sent=false;$('upload-consent').checked=false;$('setup').hidden=true;$('result').hidden=true;$('practice').hidden=false;$('finish').hidden=true;renderCard();
+ $('guidance').textContent='Wait for “Recording your answer” before speaking.';
+ $('clock').textContent='01:00';
+ await prompt('BRIEF-SHORT');await prompt('CARD-INTRO');await prompt('PREP-START');
  state='preparing';$('phase').textContent='Preparation';$('prompt-text').textContent='';$('prompt-fallback').hidden=true;$('prompt-fallback').open=false;$('guidance').textContent='Start writing your notes now';startTime=performance.now();attempt.preparation_started_at=stamp();event('preparation_started');
- await new Promise((resolve,reject)=>{signal.throwIfAborted();signal.addEventListener('abort',()=>reject(Error('Preparation interrupted')),{once:true});const tick=()=>{const elapsed=(performance.now()-startTime)/1000;$('clock').textContent=fmt(Math.max(0,Math.ceil(60-elapsed)));if(elapsed>=60){clearInterval(clockTimer);resolve();}};tick();clockTimer=setInterval(tick,100);});
- attempt.preparation_duration_seconds=(performance.now()-startTime)/1000;attempt.preparation_ended_at=stamp();event('preparation_ended');state='prompts';await prompt('SPEAK-START',signal);signal.throwIfAborted();preparation.abort();startRecording();
- }catch(e){failed('Microphone unavailable. Test again to restart practice.')}
+ await new Promise(resolve=>{const tick=()=>{const elapsed=(performance.now()-startTime)/1000;$('clock').textContent=fmt(Math.max(0,Math.ceil(60-elapsed)));if(elapsed>=60){clearInterval(clockTimer);resolve();}};tick();clockTimer=setInterval(tick,100);});
+ attempt.preparation_duration_seconds=(performance.now()-startTime)/1000;attempt.preparation_ended_at=stamp();event('preparation_ended');state='prompts';
+ $('guidance').textContent='Wait for “Recording your answer” before speaking.';
+ await prompt('SPEAK-START');
+ await requestRecording();
 }
-function failed(message){
- clearInterval(clockTimer);release();state='setup';$('setup').hidden=false;$('practice').hidden=true;
- mic.reset(message,mic.ready);status(message);updateStart()
+
+// Preparation is complete. Recovery stays on the same card and does not rerun the clock.
+function recover(message){
+ clearInterval(clockTimer);release();state='recovering';
+ event('recording_retry_required');
+ $('finish').hidden=true;
+ $('phase-controls').classList.remove('target');
+ $('phase').textContent='Preparation complete';
+ $('prompt-fallback').hidden=true;
+ $('clock').textContent='00:00';
+ status(message);
+ if(!mic.ready)mic.reset(message);
+ updateStart();
 }
+async function requestRecording(){
+ if(!['prompts','recovering'].includes(state))return;
+ if(!mic.ready)return recover('Test your microphone again below. Your card and preparation are saved.');
+ if(document.hidden)return recover('Return to this page before recording.');
+ state='requesting';
+ $('retry-recording').hidden=true;
+ $('phase').textContent='Requesting microphone…';
+ $('guidance').textContent='Wait for “Recording your answer” before speaking.';
+ $('prompt-fallback').hidden=true;
+ status('');
+ try{
+  stream=await mic.open();
+ }catch(error){
+  log('answer acquisition failed',{name:error.name,hidden:document.hidden});
+  if(error.message==='Microphone changed' && mic.ready)mic.reset('Please check the new microphone.');
+  recover('Microphone unavailable. Check permission and tap Start recording now when ready.');
+  return;
+ }
+ try{startRecording()}
+ catch(error){
+  log('answer start failed',{name:error.name});
+  mic.reset('Please repeat the microphone test.',true);
+  recover('Recording could not start. Retest below to retry this card.');
+ }
+}
+$('retry-recording').onclick=requestRecording;
 function startRecording(){
  recorder=mic.record(stream,card.id,()=>{
  state='saving';$('phase').textContent='Saving and checking recording…';$('finish').disabled=true;clearInterval(clockTimer);
@@ -69,7 +106,7 @@ function startRecording(){
  const tick=()=>{const s=(performance.now()-startTime)/1000;$('clock').textContent=`${fmt(s)} / 02:00`;$('phase-controls').classList.toggle('target',s>=120);$('guidance').textContent=s>=120?'Two-minute target reached. Recording continues until you finish.':'Aim for two minutes. Finish when you are ready.';};tick();clockTimer=setInterval(tick,200);
 }
 async function finish(result,message){
- release();if(!result){failed(message);return}
+ release();if(!result){recover(message);return}
  attempt.capture_ended_at=result.capturedAt;event('capture_ended',{at:result.capturedAt});blob=result.blob;attempt.speaking_duration_seconds=result.duration;attempt.complete=true;
  if(answerURL)URL.revokeObjectURL(answerURL);answerURL=URL.createObjectURL(blob);$('answer').src=answerURL;
  await prompt('END-EARLY');await prompt('CLOSE');attempt.finished_at_utc=stamp();attempt.audio_asset_ids=[...new Set(attempt.events.filter(e=>e.type==='prompt_ended').map(e=>e.audio_asset_id))];
@@ -85,8 +122,13 @@ async function packageAttempt(){
  }catch(e){archive=null;$('package-status').textContent=`ZIP creation failed. Your recording is retained. Retry packaging: ${e.message}`;const a=$('download');a.href=answerURL;a.download=`${card.id}-original.${blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm'}`;a.textContent='Download original recording backup';a.hidden=false;}
  finally{packaging=false;$('package').disabled=false;$('rerecord').disabled=false;$('new').disabled=false;submitControl();}
 }
-const mic=microphone(updateStart);
-function updateStart(){$('start').disabled=!mic.ready||state!=='setup'||!$('consent').checked||!validContact();}
+const mic=microphone(updateStart,()=>['prompts','preparing','requesting'].includes(state));
+function updateStart(){
+ if(state==='recovering'){
+  $('retry-recording').hidden=!mic.ready;
+  $('guidance').textContent=mic.ready?'Your card is ready. Tap Start recording now and wait for the recording message.':'Test your microphone below, then start recording. You keep this card and your preparation.';
+ }
+ $('start').disabled=!mic.ready||state!=='setup'||!$('consent').checked||!validContact();}
 $('consent').onchange=updateStart;$('student-id').oninput=updateStart;$('student-id').onchange=updateStart;$('whatsapp-number').oninput=updateStart;$('whatsapp-number').onchange=updateStart;window.addEventListener('pageshow',updateStart);updateStart();$('start').onclick=begin;$('finish').onclick=()=>{if(state==='speaking')recorder()};$('package').onclick=packageAttempt;$('upload-consent').onchange=submitControl;
 function reset(){if(sending||packaging||!confirm('Have you downloaded your backup? A new attempt replaces this recording on the page.'))return;state='setup';$('result').hidden=true;$('setup').hidden=false;$('download').hidden=true;$('download').textContent='Download backup ZIP';$('phase-controls').classList.remove('target');$('submit').textContent='Submit Part 2';archive=null;blob=null;$('answer').pause();$('answer').removeAttribute('src');if(answerURL)URL.revokeObjectURL(answerURL);if(zipURL)URL.revokeObjectURL(zipURL);mic.reset();status('');updateStart();}
 $('rerecord').onclick=reset;$('new').onclick=reset;

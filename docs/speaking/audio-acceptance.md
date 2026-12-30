@@ -65,3 +65,12 @@ Use the new private HTTPS link with diagnostics enabled. The earlier ZIP and fir
 5. Record the exact screen text, time remaining and audio route if anything unexpected happens. Stop on a certificate warning. Remove temporary test profiles from Settings after testing.
 
 For automated checks, serve the checkout at 127.0.0.1:8017. Run node tests/speaking-part-2-lifecycle.cjs and repeat with ENGINE=webkit. The test waits past the reported ten-second reset, simulates an input change and denial, then checks recovery, packaging and diagnostic events. Set REAL_TIMERS=1 for a full minute. These tests use generated input and cannot establish actual iPad speaker volume or microphone quality.
+
+## Screen wake protection · all three parts
+
+Use the latest private diagnostic URL. In Safari, keep the app visible with the normal automatic lock setting, no external power or display changes during the test, and no real student data. Check the status when practice begins. “Screen wake protection active” means the browser granted a request. A warning means the device can still lock. Retry if offered. If protection remains unavailable, keep the display awake manually and record that result separately.
+
+- Part 2 on the iPhone first. Use the built-in microphone. Let the minute of preparation run without touching the screen. Record for 2:10, leaving the screen untouched beyond the earlier 27-second interruption. Check the timer, both ends of the playback, ZIP and MP3. Download diagnostics before leaving. Look for wake requested, acquired, revoked or denied, suspended and finished events. Record Low Power Mode, device, OS and exact status.
+- In Part 1, verify protection through examiner prompts, recording and question changes. Check release on entering results and renewed protection on returning to questions.
+- In Part 3, verify protection while listening, through a manual answer and a 90-second answer. Check release when preparing a ZIP or leaving the set. Verify a new question or recording requests protection again.
+- Separately interrupt a disposable answer with manual lock or app switching. Screen wake protection cannot prevent either. Check for an interruption message, recovery of usable partial audio, no completed replacement and a renewed wake request when visible. Stop on any unexpected test failure and save the log.

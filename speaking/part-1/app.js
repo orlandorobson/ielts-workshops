@@ -1,4 +1,5 @@
-import {microphone,bounded,fallback} from '../recording.js';
+import {screenAwake} from '../part-1/screen-awake.js';
+import {log,microphone,bounded,fallback} from '../recording.js';
 import {validContact, contactDetails} from './contact.js';
 import { content } from './content.js';
 import { toMP3 } from './mp3.js';
@@ -116,7 +117,7 @@ async function review() {
  stopExaminer();
  await playExaminer(['CLOSE']);
  overallEnded=performance.now();attempt.finished_at=new Date().toISOString();updateClock();
- $('practice').hidden=true;$('result').hidden=false;$('answers').replaceChildren();
+ awake.stop();$('practice').hidden=true;$('result').hidden=false;$('answers').replaceChildren();
  $('download').hidden=true;$('submit').disabled=true;status('Preparing your complete attempt…');
  $('review').disabled=true;$('restart').disabled=true;
  let conversionFailed=false;
@@ -140,6 +141,7 @@ async function review() {
  finishing=false;updateSubmit();$('review').disabled=false;$('restart').disabled=false;$('result-title').focus();
 }
 $('welcome-start').onclick=()=>{$('welcome').hidden=true;$('setup').hidden=false;$('route').focus();};
+const awake=screenAwake($('replay-question'),log);
 const mic=microphone(()=>{updateStart();if(attempt)controls()});
 const updateStart=()=>{$('start').disabled=!mic.ready||!$('consent').checked || !validStudent();};
 $('consent').onchange=updateStart;
@@ -149,14 +151,14 @@ $('start').onclick=()=>{
  if(!mic.ready||!$('consent').checked || !validStudent())return;
  const route=$('route').value,blocks=[route,...($('include-weekends').checked?['E']:[]),...($('include-relax').checked?['R']:[])];
  attempt={...contactDetails(),recording_consent_at:new Date().toISOString(),attempt_id:`P1-S01-${crypto.randomUUID()}`,set_id:'P1-S01',version:content.version,content_status:content.status,route,selected_topics:blocks.map(b=>names[b]),topic_order:blocks,started_at:new Date().toISOString(),continuous_recording:false,question_ids:blocks.flatMap(b=>Array.from({length:4},(_,i)=>`${b}0${i+1}`)),events:[]};
- $('upload-consent').checked=false;$('submit').textContent='Submit complete attempt';answers=[];index=0;sent=false;archive=null;overallStarted=performance.now();overallEnded=0;$('attempt-clock').hidden=false;updateClock();$('setup').hidden=true;$('practice').hidden=false;render(['OPEN',`T-${route}`,attempt.question_ids[0]]);status('');
+ $('upload-consent').checked=false;$('submit').textContent='Submit complete attempt';answers=[];index=0;sent=false;archive=null;overallStarted=performance.now();overallEnded=0;$('attempt-clock').hidden=false;updateClock();$('setup').hidden=true;$('practice').hidden=false;awake.start();render(['OPEN',`T-${route}`,attempt.question_ids[0]]);window.scrollTo({top:0,behavior:'instant'});status('');
 };
 $('replay-question').onclick=()=>playExaminer([attempt.question_ids[index]]);
 $('record').onclick=record;$('stop').onclick=()=>stop();
 $('next').onclick=()=>{if($('next').disabled)return;if(index===attempt.question_ids.length-1)review();else{index++;const id=attempt.question_ids[index];render([...(id[0]!==attempt.question_ids[index-1][0]?[`T-${id[0]}`]:[]),id]);status('');}};
 $('previous').onclick=()=>{if(!$('previous').disabled){index--;render([attempt.question_ids[index]]);status('');}};
 $('finish').onclick=()=>{if(!$('finish').disabled && confirm('Finish now? Unanswered questions will be listed as not recorded in your partial attempt.'))review();};
-$('review').onclick=()=>{if(sending || finishing)return;overallEnded=0;delete attempt.finished_at;$('result').hidden=true;$('practice').hidden=false;render();};
+$('review').onclick=()=>{if(sending || finishing)return;overallEnded=0;delete attempt.finished_at;$('result').hidden=true;$('practice').hidden=false;awake.start();render();};
 $('restart').onclick=()=>{
  if(sending || finishing || !confirm('Have you saved this attempt? Starting a new attempt removes these recordings from this page.'))return;
  stopExaminer();answers.forEach(a=>a && URL.revokeObjectURL(a.url));if(archiveURL)URL.revokeObjectURL(archiveURL);answers=[];attempt=null;archive=null;

@@ -1,3 +1,4 @@
+import {screenAwake} from '../part-1/screen-awake.js';
 import {microphone,bounded,nativeFile,fallback,log} from '../recording.js?v=part2-recovery-2';
 import {validContact, contactDetails} from '../part-1/contact.js';
 import {cards} from './content.js';
@@ -46,7 +47,7 @@ async function begin(){
  state='prompts';$('start').disabled=true;
  card=cards.find(c=>c.id===$('card-select').value);
  attempt={schema_version:1,attempt_id:`P2-S01-${crypto.randomUUID()}`,...contactDetails(),recording_consent_at:stamp(),set_id:'ielts-speaking-part-2-set-1',content_version:'0.2.0',content_status_at_attempt:'draft',review_status:'pending_editorial_approval',card_id:card.id,exact_card_text_snapshot:card.text,instruction_version:'0.2.0',audio_asset_version:'0.2.0',audio_asset_ids:[],started_at_utc:stamp(),preparation_target_seconds:60,speaking_target_seconds:120,automatic_stop:false,practice_features_used:['learner_selected_card','noninterrupting','learner_controlled_finish'],events:[],complete:false};
- blob=null;archive=null;sent=false;$('upload-consent').checked=false;$('setup').hidden=true;$('result').hidden=true;$('practice').hidden=false;$('finish').hidden=true;renderCard();
+ blob=null;archive=null;sent=false;$('upload-consent').checked=false;$('setup').hidden=true;$('result').hidden=true;$('practice').hidden=false;awake.start();$('finish').hidden=true;renderCard();
  $('guidance').textContent='Wait for “Recording your answer” before speaking.';
  $('clock').textContent='01:00';
  await prompt('BRIEF-SHORT');await prompt('CARD-INTRO');await prompt('PREP-START');
@@ -110,7 +111,7 @@ async function finish(result,message){
  attempt.capture_ended_at=result.capturedAt;event('capture_ended',{at:result.capturedAt});blob=result.blob;attempt.speaking_duration_seconds=result.duration;attempt.complete=true;
  if(answerURL)URL.revokeObjectURL(answerURL);answerURL=URL.createObjectURL(blob);$('answer').src=answerURL;
  await prompt('END-EARLY');await prompt('CLOSE');attempt.finished_at_utc=stamp();attempt.audio_asset_ids=[...new Set(attempt.events.filter(e=>e.type==='prompt_ended').map(e=>e.audio_asset_id))];
- $('practice').hidden=true;$('result').hidden=false;state='result';status(message);await packageAttempt();
+ awake.stop();$('practice').hidden=true;$('result').hidden=false;state='result';status(message);await packageAttempt();
 }
 async function packageAttempt(){
  if(!blob||packaging||sending||state!=='result')return;packaging=true;$('package').disabled=true;$('rerecord').disabled=true;$('new').disabled=true;submitControl();$('package-status').textContent='Converting your recording to MP3…';
@@ -122,6 +123,7 @@ async function packageAttempt(){
  }catch(e){archive=null;$('package-status').textContent=`ZIP creation failed. Your recording is retained. Retry packaging: ${e.message}`;const a=$('download');a.href=answerURL;a.download=`${card.id}-original.${blob.type.includes('mp4')?'m4a':blob.type.includes('ogg')?'ogg':'webm'}`;a.textContent='Download original recording backup';a.hidden=false;}
  finally{packaging=false;$('package').disabled=false;$('rerecord').disabled=false;$('new').disabled=false;submitControl();}
 }
+const awake=screenAwake($('phase'),log);
 const mic=microphone(updateStart,()=>['prompts','preparing','requesting'].includes(state));
 function updateStart(){
  if(state==='recovering'){
